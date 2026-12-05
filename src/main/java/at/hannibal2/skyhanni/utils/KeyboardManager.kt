@@ -3,6 +3,7 @@ package at.hannibal2.skyhanni.utils
 import at.hannibal2.skyhanni.api.event.HandleEvent
 import at.hannibal2.skyhanni.config.ConfigEditorKeyMapping
 import at.hannibal2.skyhanni.config.core.elements.GuiOptionEditorInputConstantsKey
+import at.hannibal2.skyhanni.data.model.TextInput
 import at.hannibal2.skyhanni.events.inventory.AttemptedInventoryCloseEvent
 import at.hannibal2.skyhanni.events.minecraft.KeyDownEvent
 import at.hannibal2.skyhanni.events.minecraft.KeyPressEvent
@@ -14,12 +15,12 @@ import com.mojang.blaze3d.platform.InputConstants
 import io.github.notenoughupdates.moulconfig.processor.MoulConfigProcessor
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
+import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.InputQuirks
 import org.apache.commons.lang3.SystemUtils
 
 @SkyHanniModule
 object KeyboardManager {
-
     // When a screen closes (e.g. chat closed via Enter), lock Enter so it does not
     // immediately fire as a key click in features that use isKeyClicked().
     @HandleEvent
@@ -34,7 +35,8 @@ object KeyboardManager {
      * On macOS, this is the Command key.
      */
     private fun isSuperKeyDown() =
-        InputKeys.KEY_LSUPER.isKeyHeld() || InputKeys.KEY_RSUPER.isKeyHeld()
+        //~ if 26.2 'GUI' -> 'SUPER'
+        InputKeys.KEY_LGUI.isKeyHeld() || InputKeys.KEY_RGUI.isKeyHeld()
 
     /**
      * Represents whether either the left or right Alt key is down.
@@ -136,9 +138,14 @@ object KeyboardManager {
             value < InputKeys.KEY_UNKNOWN -> ErrorManager.skyHanniError(
                 "Error while checking if a key is pressed. Key code is invalid: $this",
             )
+
             value == InputKeys.KEY_UNKNOWN -> false
             type == MOUSE -> MouseCompat.isButtonDown(value)
-            else -> InputConstants.isKeyDown(Minecraft.getInstance().window, value)
+            else -> InputConstants.isKeyDown(
+                //? if 26.2
+                //Minecraft.getInstance().window,
+                value,
+            )
         }
     }
 
@@ -192,5 +199,18 @@ object KeyboardManager {
         private val all get() = listOf(w, a, s, d, up, down)
 
         operator fun contains(keyBinding: KeyMapping) = keyBinding in all
+    }
+
+    fun onChar(input: CharacterEvent) {
+        if (Minecraft.getInstance().player == null) return
+        try {
+            TextInput.charTyped(input.codepoint())
+        } catch (e: Exception) {
+            ErrorManager.logErrorWithData(
+                e,
+                "Error while typing in a SkyHanni text field",
+                "codepoint" to input.codepoint(),
+            )
+        }
     }
 }
